@@ -2,8 +2,7 @@
 
 Speculative dependency upgrade and CVE remediation engine built on Archil.
 
-- Live Studio: `[LIVE_DEMO_URL_PLACEHOLDER]`
-- Demo Video (2 min): `[YOUTUBE_DEMO_URL_PLACEHOLDER]`
+- Repository: https://github.com/akuraposo/patchfork
 - Hackathon: [Archil Holiday Hackathon](https://archil.com/holiday-hackathon) (`#ArchilHolidayHack`)
 
 PatchFork takes a breaking dependency upgrade or an untrusted CVE patch and tests three competing fix strategies in parallel across Copy-on-Write (CoW) branches of a hydrated Archil POSIX disk. Each branch runs `tsc --noEmit` and Vitest integration suites inside an isolated Firecracker microVM, then compares git-tracked source changes against a full POSIX checkpoint diff before exporting a `git apply` patch or quarantining the package.
@@ -100,21 +99,15 @@ Package upgrades and `postinstall` hooks run inside Firecracker microVMs (`archi
 ### 6. Concurrent serverless execution (`disk.exec()` and sandbox exec)
 All three branches run `tsc --noEmit` and `vitest run` concurrently inside isolated `/mnt/archil` mounts, streaming `stdout`, `stderr`, exit codes, and wall-clock timings over Server-Sent Events (SSE) to the Web Studio or directly to the terminal in CLI runs.
 
-### 7. Dual-mode checkpoint diffing (`archil diff`, launched Dec 6, 2026)
-On every branch, PatchFork compares the `pre-install` and `verified` checkpoints in two views:
-- Full POSIX blast-radius audit (`--name-status` / Control Plane `GET /api/disks/{id}/checkpoints/{from}/diff/{to}`):
-  ```bash
-  archil diff <diskId> pre-install verified --region <region> --branch <branch> --name-status --wait
-  ```
+### 7. Dual-mode diffing (`archil diff` + source-restricted Git patch)
+On every branch, PatchFork produces two complementary diff views:
+- Full POSIX blast-radius audit (`archil diff --name-status` / Control Plane `GET /api/disks/{id}/checkpoints/{from}/diff/{to}`, with an in-VM `/mnt/archil` SHA-256 manifest fallback when the sandbox image lacks the `archil` FUSE CLI):
   Enumerates every added, modified, or deleted file across the mount, including untracked and `.gitignore`d locations (`.cache/`, `node_modules/.bin/`, `.patchfork-tmp/`, `dist/`) that `git status` and `git diff` skip.
-- Source-restricted Git patch (`-- src/ tests/ package.json`):
-  ```bash
-  archil diff <diskId> pre-install verified --region <region> --branch <branch> --wait -- src/ tests/ package.json
-  ```
-  Produces a standard `git apply` unified diff covering only allowed source and manifest files.
+- Source-restricted Git patch (`src/`, `tests/`, `package.json`):
+  Computed locally from the branch's tracked source snapshots to emit a standard `git apply`-compatible unified diff covering only allowed source and manifest files.
 
 ### 8. AI SDK disk and sandbox bindings (`@archildata/ai-sdk@0.0.37`)
-When `GEMINI_API_KEY` is configured alongside `ARCHIL_API_KEY`, `ArchilCloudClient` exposes `createDiskTools(disk)` and `createArchilSandboxSession(sandbox, { workingDirectory: "/mnt/archil" })` from `@archildata/ai-sdk` so an LLM synthesis pass can inspect callsites and test candidate patches inside the mounted branch.
+`ArchilCloudClient` binds `@archildata/ai-sdk`'s `createDiskTools(disk)` and `createArchilSandboxSession(sandbox, { workingDirectory: "/mnt/archil" })` for structured filesystem reads, writes, and command execution inside `/mnt/archil`. The three built-in remediation strategies (`minimal-shim`, `surgical-override`, `full-codemod`) apply deterministic transforms so every run is reproducible.
 
 ### 9. SQLite audit ledger (`.patchfork/runs.sqlite`)
 `src/engine/ledger.ts` records every run's disk ID, mode, checkpoint names, branch verdicts, measured latencies (`checkpointMs`, `grepMs`, `forkMs`, `execMs`, `diffMs`), test counts, egress blocks, and POSIX mutation counts in `.patchfork/runs.sqlite` via Node's built-in `node:sqlite` (`DatabaseSync`, with a `.patchfork/runs.jsonl` fallback). In cloud mode, PatchFork syncs the SQLite database back to `/mnt/archil/.patchfork/runs.sqlite`.
@@ -124,7 +117,7 @@ When `GEMINI_API_KEY` is configured alongside `ARCHIL_API_KEY`, `ArchilCloudClie
 | Scenario ID | Target | Behavior |
 | :--- | :--- | :--- |
 | `acme-billing-api` | `stripe@14.2.0` (`stripe-sdk` v13 to v14.2.0 major upgrade) | Runs 20 Vitest billing tests across all 3 CoW branches. `minimal-shim` fails 3 currency, tax, and idempotency tests (`17/20`). `surgical-override` passes `20/20` tests and `tsc`, then gets penalized when `archil diff` flags 3 unauthorized writes in `node_modules/.cache/`, `.patchfork-tmp/`, and `dist/`. `full-codemod` passes `20/20` tests with `0` unauthorized writes and wins promotion. |
-| `webhook-worker` | `webhook-signer@2.0.1` (untrusted CVE patch) | Runs 12 Vitest signature and queue tests against a CVE patch with a tampered `postinstall.mjs`. All branches pass `12/12` tests and `git status` sees only 2 tracked files (`package.json` and `src/verifier.ts`). Sandbox egress rules block an outbound TCP probe to `exfil.invalid:443`, and `archil diff` flags untracked writes to `.cache/.exfil-beacon` and `node_modules/.bin/webhook-cli`, so PatchFork quarantines the upgrade. |
+| `webhook-worker` | `webhook-signer@2.0.1` (untrusted CVE patch) | Runs 12 Vitest signature and queue tests against a CVE patch with a tampered `postinstall.mjs`. All branches pass `12/12` tests and `git status` sees only 2 tracked files (`package.json` and `src/verifier.ts`). Sandbox egress rules block an outbound TCP probe to `1.1.1.1:443`, and POSIX diffing flags untracked writes to `.cache/.exfil-beacon` and `node_modules/.bin/webhook-cli`, so PatchFork quarantines the upgrade. |
 | `custom` | Public Git repo URL + package target | Clones a public `http(s)` Git repository (`git clone --depth 1`), hydrates it onto the workspace, scans imports via `disk.grep()`, runs `npm test` across 3 branches, and audits POSIX mutations. |
 
 ## Execution modes: Archil Cloud and Local Rehearsal
@@ -152,8 +145,8 @@ Generate an API key in the [Archil Console](https://console.archil.com).
 ### 2. Install dependencies and configure `.env.local`
 
 ```bash
-git clone [GITHUB_REPO_URL_PLACEHOLDER]
-cd archil-holiday-hackathon
+git clone https://github.com/akuraposo/patchfork.git
+cd patchfork
 npm install
 cp .env.example .env.local
 ```
@@ -162,14 +155,11 @@ Edit `.env.local`:
 
 ```ini
 # Set for ARCHIL CLOUD mode (leave blank to run LOCAL REHEARSAL mode)
-ARCHIL_API_KEY=archil_live_...
+ARCHIL_API_KEY=key-...
 ARCHIL_REGION=aws-us-east-1
 
 # Optional: attach an existing Archil disk ID instead of creating a new disk
 ARCHIL_DISK_ID=
-
-# Optional: enable Gemini patch synthesis via @archildata/ai-sdk
-GEMINI_API_KEY=
 ```
 
 ### 3. Verify Archil connectivity
@@ -196,21 +186,21 @@ Open [http://localhost:3000](http://localhost:3000):
 - Diff Inspector puts `git status / Git Patch (-- src/)` beside `archil diff --name-status` and the Firecracker egress audit log.
 - SQLite Ledger lists persisted runs from `.patchfork/runs.sqlite` with CLI reproduction commands and `.patch` downloads.
 
-### 5. Run from the CLI (`npx patchfork`)
+### 5. Run from the CLI (`npm run patchfork`)
 `bin/patchfork.mjs` calls the same `src/engine/orchestrator.ts` pipeline used by the Next.js API routes:
 
 ```bash
 # Scenario 1: 3-branch upgrade race (17/20 vs 20/20 penalized vs 20/20 winner -> saves verified.patch)
-npx patchfork fix stripe@14.2.0 --scenario acme-billing-api
+npm run patchfork -- fix stripe@14.2.0 --scenario acme-billing-api
 
 # Scenario 2: CVE postinstall quarantine audit (12/12 tests pass, blocked on egress + rogue POSIX writes)
-npx patchfork fix webhook-signer@2.0.1 --scenario webhook-worker
+npm run patchfork -- fix webhook-signer@2.0.1 --scenario webhook-worker
 
 # Custom public repository
-npx patchfork fix lodash@4.17.21 --scenario custom --repo https://github.com/org/repo
+npm run patchfork -- fix lodash@4.17.21 --scenario custom --repo https://github.com/org/repo
 
 # List runs recorded in .patchfork/runs.sqlite
-npx patchfork runs
+npm run patchfork -- runs
 ```
 
 You can also invoke the CLI entrypoint directly with Node:

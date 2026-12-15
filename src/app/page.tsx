@@ -170,7 +170,7 @@ export default function PatchForkStudioPage() {
 
     if (selectedScenarioId === "custom" && !customRepoUrl.trim()) {
       setErrorMessage(
-        "Enter a public Git repository URL (or local path) in the Custom Repo bar before running."
+        "Enter a public Git repository URL (GitHub, GitLab, or Bitbucket) in the Custom Repo bar before running."
       );
       return;
     }
@@ -413,7 +413,11 @@ export default function PatchForkStudioPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B] text-[#FAFAFA]">
       <TopBar
-        health={health}
+        health={
+          health
+            ? { ...health, mode: activeRun?.mode ?? health.mode }
+            : null
+        }
         scenarios={scenarios}
         selectedScenarioId={selectedScenarioId}
         onSelectScenario={handleSelectScenario}

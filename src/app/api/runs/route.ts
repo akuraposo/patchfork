@@ -106,6 +106,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (
+    scenarioId === "custom" &&
+    !process.env.ARCHIL_API_KEY?.trim() &&
+    process.env.PATCHFORK_ALLOW_LOCAL_CUSTOM !== "1"
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Custom repository execution requires ARCHIL_API_KEY (Firecracker sandbox isolation) or explicit PATCHFORK_ALLOW_LOCAL_CUSTOM=1 opt-in.",
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const { runId } = startRemediationRun({
       scenarioId,

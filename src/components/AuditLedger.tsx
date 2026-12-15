@@ -209,8 +209,15 @@ export function AuditLedger({
                   return (
                     <tr
                       key={row.runId}
+                      tabIndex={0}
                       onClick={() => onOpenRun(row.runId)}
-                      className={`transition-colors cursor-pointer ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onOpenRun(row.runId);
+                        }
+                      }}
+                      className={`transition-colors cursor-pointer focus:outline-none focus-visible:bg-[#18181B] ${
                         isCurrent
                           ? "bg-[#38BDF8]/[0.06]"
                           : "hover:bg-[#18181B]"

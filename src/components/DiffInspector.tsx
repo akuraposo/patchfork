@@ -233,7 +233,7 @@ export function DiffInspector({
             </p>
           </div>
           <span className="shrink-0 rounded-[4px] border border-[#FF3B30]/45 bg-[#FF3B30]/15 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#FF3B30] whitespace-nowrap">
-            POLICY: DENY-ALL-EGRESS
+            {isCloud ? "POLICY: FIRECRACKER-EGRESS" : "POLICY: LOCAL-EGRESS-GUARD"}
           </span>
         </div>
       )}
@@ -447,8 +447,13 @@ export function DiffInspector({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={isQuarantined || !branch.unifiedPatch.trim()}
             onClick={handleCopyApply}
-            className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 font-mono text-[12px] text-[#FAFAFA] hover:border-[#3F3F46] hover:bg-[#1F1F23] transition-colors cursor-pointer whitespace-nowrap"
+            className={`inline-flex items-center gap-1.5 rounded-[6px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 font-mono text-[12px] transition-colors whitespace-nowrap ${
+              isQuarantined || !branch.unifiedPatch.trim()
+                ? "cursor-not-allowed text-[#71717A] opacity-60"
+                : "cursor-pointer text-[#FAFAFA] hover:border-[#3F3F46] hover:bg-[#1F1F23]"
+            }`}
           >
             {copiedCmd ? (
               <>
@@ -465,16 +470,16 @@ export function DiffInspector({
 
           <button
             type="button"
-            disabled={!branch.unifiedPatch.trim()}
+            disabled={isQuarantined || !branch.unifiedPatch.trim()}
             onClick={() => onDownloadPatch(branch.id)}
             className={`inline-flex items-center gap-1.5 rounded-[6px] px-3.5 py-1.5 text-[12px] font-semibold transition-colors whitespace-nowrap ${
-              branch.unifiedPatch.trim()
+              !isQuarantined && branch.unifiedPatch.trim()
                 ? "cursor-pointer bg-[#10B981] text-[#09090B] hover:bg-[#34D399]"
                 : "cursor-not-allowed border border-[#27272A] bg-[#18181B] text-[#71717A]"
             }`}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Export Clean .patch</span>
+            <span>{isQuarantined ? "Quarantined — Export Blocked" : "Export Clean .patch"}</span>
           </button>
         </div>
       </div>

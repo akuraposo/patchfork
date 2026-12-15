@@ -9,7 +9,7 @@
 
 | Deliverable | URL | Done |
 | :--- | :--- | :---: |
-| Public GitHub repository | `[GITHUB_REPO_URL_PLACEHOLDER]` | `[ ]` |
+| Public GitHub repository | https://github.com/akuraposo/patchfork | `[x]` |
 | YouTube demo video (2:00, 1080p) | `[YOUTUBE_DEMO_URL_PLACEHOLDER]` | `[ ]` |
 | Live Web Studio deployment | `[LIVE_DEMO_URL_PLACEHOLDER]` | `[ ]` |
 | X submission post | `[X_POST_URL_PLACEHOLDER]` | `[ ]` |
@@ -42,7 +42,7 @@ Built PatchFork for #ArchilHolidayHack @archildata
 Forks a hydrated repo into 3 CoW disk branches in 33ms, runs Vitest in Firecracker VMs, and uses archil diff --name-status to block rogue postinstall writes.
 
 Demo: [YOUTUBE_DEMO_URL_PLACEHOLDER]
-Code: [GITHUB_REPO_URL_PLACEHOLDER]
+Code: https://github.com/akuraposo/patchfork
 ```
 
 ### Option B: Main post and technical reply
@@ -54,14 +54,14 @@ Built PatchFork for #ArchilHolidayHack with @archildata: a speculative dependenc
 Hydrates a repo once on an Archil POSIX disk, checkpoints in 13ms, greps callsites in ~80ms, forks 3 CoW branches in 33ms, runs tsc + Vitest in Firecracker microVMs, and exports verified.patch.
 
 2-min demo: [YOUTUBE_DEMO_URL_PLACEHOLDER]
-GitHub: [GITHUB_REPO_URL_PLACEHOLDER]
+GitHub: https://github.com/akuraposo/patchfork
 ```
 
 Post 2 (technical reply):
 ```text
 Why git worktree breaks down on dependency upgrades:
 1. Worktrees only branch git-tracked files, forcing repeat npm installs across branches. Archil CoW branches fork the full /mnt/archil mount (including node_modules) in 33ms with 0 bytes copied.
-2. In our webhook-worker CVE fixture, all 12/12 Vitest tests pass and git status sees only 2 tracked files, while postinstall.mjs probes exfil.invalid:443 and writes to .cache/ and node_modules/.bin/. Firecracker default-deny egress blocks the probe and Dec 6 archil diff --name-status catches both untracked writes.
+2. In our webhook-worker CVE fixture, all 12/12 Vitest tests pass and git status sees only 2 tracked files, while postinstall.mjs probes 1.1.1.1:443 and writes to .cache/ and node_modules/.bin/. Firecracker default-deny egress blocks the probe and full POSIX diffing catches both untracked writes.
 3. Every run records disk IDs, checkpoints, and ms latencies in .patchfork/runs.sqlite.
 ```
 
@@ -74,7 +74,7 @@ Description:
 ```text
 PatchFork tests breaking dependency upgrades and untrusted CVE patches across parallel Copy-on-Write branches of an Archil POSIX disk. It combines durable disks (disk@1.20.0), 13ms checkpoints, ~80ms parallel disk.grep(), 33ms CoW branches, Firecracker microVM egress policies, concurrent tsc + Vitest execution, Dec 6 archil diff, and an on-disk SQLite audit ledger (.patchfork/runs.sqlite).
 
-GitHub Repository: [GITHUB_REPO_URL_PLACEHOLDER]
+GitHub Repository: https://github.com/akuraposo/patchfork
 Live Web Studio: [LIVE_DEMO_URL_PLACEHOLDER]
 Archil Holiday Hackathon (@archildata): https://archil.com/holiday-hackathon
 

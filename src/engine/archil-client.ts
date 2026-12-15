@@ -396,6 +396,7 @@ export class ArchilCloudClient {
       if (continuationToken) url.searchParams.set("continuation-token", continuationToken);
 
       let payload: RawCheckpointDiffResponse | undefined;
+      let succeeded = false;
       for (let attempt = 0; attempt < 6; attempt++) {
         const res = await fetch(url, {
           headers: {
@@ -425,10 +426,16 @@ export class ArchilCloudClient {
             `Archil checkpoint diff failed (${res.status}): ${payload?.error ?? (rawText.slice(0, 200) || "unknown error")}`
           );
         }
+        succeeded = true;
         break;
       }
 
-      if (!payload?.data) break;
+      if (!succeeded || !payload?.success) {
+        throw new Error(
+          `Archil checkpoint diff did not flush after 6 attempts (${payload?.code ?? "checkpoint_not_flushed"})`
+        );
+      }
+      if (!payload.data || !Array.isArray(payload.data.entries)) break;
       for (const item of payload.data.entries) {
         if (item.kind === "directory") continue;
         const cleanPath = item.path.replace(/^\/+/, "");

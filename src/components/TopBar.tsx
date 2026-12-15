@@ -302,7 +302,7 @@ export function TopBar({
                   type="text"
                   value={customRepoUrl}
                   onChange={(e) => onCustomRepoUrlChange(e.target.value)}
-                  placeholder="https://github.com/org/repo (or local path)"
+                  placeholder="https://github.com/org/repo"
                   disabled={isRunning}
                   className="w-full rounded-[6px] border border-[#27272A] bg-[#18181B] px-2.5 py-1 font-mono text-[12px] text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#38BDF8] focus:outline-none"
                 />

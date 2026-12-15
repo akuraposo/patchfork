@@ -336,8 +336,15 @@ export function BranchLanes({
         return (
           <article
             key={branch.id}
+            tabIndex={0}
             onClick={() => onSelectBranch(branch.id)}
-            className={`flex flex-col rounded-[8px] border bg-[#111114] p-4 transition-colors cursor-pointer ${cardBorder}`}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelectBranch(branch.id);
+              }
+            }}
+            className={`flex flex-col rounded-[8px] border bg-[#111114] p-4 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] ${cardBorder}`}
           >
             {/* Lane Header */}
             <div className="mb-3 flex items-center justify-between gap-2">

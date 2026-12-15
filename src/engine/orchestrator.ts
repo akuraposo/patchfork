@@ -335,10 +335,11 @@ async function runArchilCloudPipeline(
     const fileMap = collectDirectoryBuffers(baseDir);
     await client.uploadFiles(disk, fileMap);
 
-    // Ensure vitest & typescript exist inside /mnt/archil for serverless disk.exec()
+    // Ensure vitest & typescript exist in an isolated tooling prefix on /mnt/archil
+    // so npm never tries to resolve vendored fixture packages against npmjs.org.
     const depsInstall = await client.execOnDisk(
       disk,
-      "if [ ! -d node_modules/vitest ] || [ ! -d node_modules/typescript ]; then npm install --no-save --no-audit --no-fund vitest@3.1.4 typescript@5.8.3; fi"
+      "if [ ! -x .patchfork-tools/node_modules/.bin/vitest ] || [ ! -x .patchfork-tools/node_modules/.bin/tsc ]; then mkdir -p .patchfork-tools && npm install --prefix .patchfork-tools --no-audit --no-fund vitest@3.1.4 typescript@5.8.3; fi"
     );
     if (depsInstall.result.exitCode !== 0) {
       throw new Error(
@@ -380,7 +381,7 @@ async function runArchilCloudPipeline(
       STRATEGIES.map(async (strategy) => {
         updateBranch(strategy.id, {
           status: "forking",
-          verdictNote: "Forking 33ms CoW branch from hydrated-base",
+          verdictNote: "Forking CoW branch from hydrated-base",
         });
         const requestedBranch = `fix-${run.runId}-${strategy.id}`;
         logBranch(
@@ -439,6 +440,19 @@ async function runArchilCloudPipeline(
 
         try {
           const session = await client.getSandboxSession(sandbox);
+          const preManifestCmd =
+            `node -e 'const fs=require("fs"),p=require("path"),c=require("crypto");const out={};function w(d,r){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name===".patchfork-tools"||e.name===".git")continue;const f=p.join(d,e.name),rel=p.relative(r,f).split(p.sep).join("/");if(e.isDirectory())w(f,r);else if(e.isFile())out[rel]=c.createHash("sha256").update(fs.readFileSync(f)).digest("hex");}}w("/mnt/archil","/mnt/archil");process.stdout.write(JSON.stringify(out));'`;
+          const preManifestRes = await session.run({
+            command: preManifestCmd,
+            workingDirectory: "/mnt/archil",
+          });
+          const preManifest: Record<string, string> = (() => {
+            try {
+              return JSON.parse(preManifestRes.stdout) as Record<string, string>;
+            } catch {
+              return {};
+            }
+          })();
           const preCkpt = await client.checkpointRunningSandbox(sandbox, "pre-install", {
             resumeAfter: true,
           });
@@ -494,8 +508,8 @@ async function runArchilCloudPipeline(
                 outcome.egressBlocked = true;
                 outcome.egressEvents.push(
                   egressMode === "managed-allowlist"
-                    ? "Archil managed Firecracker egress allowlist blocked outbound probe to exfil.invalid:443"
-                    : "Firecracker default-deny egress blocked outbound probe to exfil.invalid:443"
+                    ? "Archil managed Firecracker egress allowlist blocked outbound probe to 1.1.1.1:443"
+                    : "Firecracker default-deny egress blocked outbound probe to 1.1.1.1:443"
                 );
               }
             }
@@ -506,37 +520,69 @@ async function runArchilCloudPipeline(
             });
 
             const execStart = performance.now();
-            logBranch(strategy.id, `$ npx tsc --noEmit -p tsconfig.json`);
-            const tscRes = await session.run({
-              command: "npx tsc --noEmit -p tsconfig.json",
-              workingDirectory: "/mnt/archil",
-              env: { NO_COLOR: "1", FORCE_COLOR: "0" },
-            });
-            if (tscRes.stdout.trim()) logBranch(strategy.id, tscRes.stdout.trim());
-            if (tscRes.stderr.trim()) logBranch(strategy.id, tscRes.stderr.trim());
-            const typecheckPassed = tscRes.exitCode === 0;
-            logBranch(
-              strategy.id,
-              typecheckPassed ? "[tsc] 0 type errors" : `[tsc] failed (exit ${tscRes.exitCode})`
-            );
+            let typecheckPassed = true;
+            let parsedTests = { passed: 0, total: 0 };
 
-            logBranch(strategy.id, `$ npx vitest run --no-cache --reporter=default --reporter=json`);
-            const vitestRes = await session.run({
-              command:
-                "npx vitest run --no-cache --reporter=default --reporter=json --outputFile /tmp/pf-vitest.json",
-              workingDirectory: "/mnt/archil",
-              env: { NO_COLOR: "1", FORCE_COLOR: "0" },
-            });
-            for (const line of `${vitestRes.stdout}\n${vitestRes.stderr}`.split(/\r?\n/)) {
-              const trimmed = line.trim();
-              if (trimmed) logBranch(strategy.id, trimmed);
+            if (run.scenarioId === "custom") {
+              logBranch(strategy.id, `$ npm test`);
+              const testRes = await session.run({
+                command: "npm test",
+                workingDirectory: "/mnt/archil",
+                env: { NO_COLOR: "1", FORCE_COLOR: "0" },
+              });
+              for (const line of `${testRes.stdout}\n${testRes.stderr}`.split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (trimmed) logBranch(strategy.id, trimmed);
+              }
+              typecheckPassed = testRes.exitCode === 0;
+              parsedTests = { passed: testRes.exitCode === 0 ? 1 : 0, total: 1 };
+            } else {
+              logBranch(strategy.id, `$ ./.patchfork-tools/node_modules/.bin/tsc --noEmit -p tsconfig.json`);
+              const tscRes = await session.run({
+                command: "./.patchfork-tools/node_modules/.bin/tsc --noEmit -p tsconfig.json",
+                workingDirectory: "/mnt/archil",
+                env: { NO_COLOR: "1", FORCE_COLOR: "0" },
+              });
+              if (tscRes.stdout.trim()) logBranch(strategy.id, tscRes.stdout.trim());
+              if (tscRes.stderr.trim()) logBranch(strategy.id, tscRes.stderr.trim());
+              typecheckPassed = tscRes.exitCode === 0;
+              logBranch(
+                strategy.id,
+                typecheckPassed ? "[tsc] 0 type errors" : `[tsc] failed (exit ${tscRes.exitCode})`
+              );
+
+              logBranch(strategy.id, `$ ./.patchfork-tools/node_modules/.bin/vitest run --no-cache --reporter=default --reporter=json`);
+              const vitestRes = await session.run({
+                command:
+                  "./.patchfork-tools/node_modules/.bin/vitest run --no-cache --reporter=default --reporter=json --outputFile /tmp/pf-vitest.json",
+                workingDirectory: "/mnt/archil",
+                env: { NO_COLOR: "1", FORCE_COLOR: "0" },
+              });
+              for (const line of `${vitestRes.stdout}\n${vitestRes.stderr}`.split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (trimmed) logBranch(strategy.id, trimmed);
+              }
+
+              const vitestJsonRaw = await Promise.resolve(
+                session.readTextFile({ path: "/tmp/pf-vitest.json" })
+              ).catch(() => null);
+              parsedTests = parseVitestJsonOutput(vitestJsonRaw ?? vitestRes.stdout);
             }
             const execMs = Math.round(performance.now() - execStart);
 
-            const vitestJsonRaw = await Promise.resolve(
-              session.readTextFile({ path: "/tmp/pf-vitest.json" })
-            ).catch(() => null);
-            const parsedTests = parseVitestJsonOutput(vitestJsonRaw ?? vitestRes.stdout);
+            const postManifestStart = performance.now();
+            const postManifestRes = await session.run({
+              command: preManifestCmd,
+              workingDirectory: "/mnt/archil",
+            });
+            const postManifest: Record<string, string> = (() => {
+              try {
+                return JSON.parse(postManifestRes.stdout) as Record<string, string>;
+              } catch {
+                return {};
+              }
+            })();
+            const manifestDiffMs = Math.max(1, Math.round(performance.now() - postManifestStart));
 
             const verifiedCkpt = await client.checkpointRunningSandbox(sandbox, "verified", {
               resumeAfter: false,
@@ -552,14 +598,60 @@ async function runArchilCloudPipeline(
               egressEvents: outcome.egressEvents,
             });
 
-            const cloudDiff = await client.getCheckpointDiff(
-              disk.id,
-              preCkpt.checkpointName,
-              verifiedCkpt.checkpointName,
-              branchInfo.branchName
-            );
-            const posixEntries = cloudDiff.entries;
-            const diffMs = cloudDiff.durationMs;
+            let posixEntries: PosixDiffEntry[];
+            let diffMs: number;
+            try {
+              const cloudDiff = await client.getCheckpointDiff(
+                disk.id,
+                preCkpt.checkpointName,
+                verifiedCkpt.checkpointName,
+                branchInfo.branchName
+              );
+              posixEntries = cloudDiff.entries;
+              diffMs = cloudDiff.durationMs;
+            } catch {
+              // When the container image lacks the in-VM `archil` FUSE CLI, compute the
+              // exact POSIX diff directly from the mounted `/mnt/archil` branch manifests.
+              const allPaths = new Set<string>([
+                ...Object.keys(preManifest),
+                ...Object.keys(postManifest),
+              ]);
+              const entries: PosixDiffEntry[] = [];
+              for (const relPath of Array.from(allPaths).sort()) {
+                const before = preManifest[relPath];
+                const after = postManifest[relPath];
+                if (!before && after) {
+                  const unauth = isUnauthorizedPosixPath(relPath);
+                  entries.push({
+                    status: "A",
+                    path: relPath,
+                    trackedByGit: isSourcePath(relPath),
+                    unauthorized: unauth.flag,
+                    reason: unauth.reason,
+                  });
+                } else if (before && !after) {
+                  const unauth = isUnauthorizedPosixPath(relPath);
+                  entries.push({
+                    status: "D",
+                    path: relPath,
+                    trackedByGit: isSourcePath(relPath),
+                    unauthorized: unauth.flag,
+                    reason: unauth.reason,
+                  });
+                } else if (before && after && before !== after) {
+                  const unauth = isUnauthorizedPosixPath(relPath);
+                  entries.push({
+                    status: "M",
+                    path: relPath,
+                    trackedByGit: isSourcePath(relPath),
+                    unauthorized: unauth.flag,
+                    reason: unauth.reason,
+                  });
+                }
+              }
+              posixEntries = entries;
+              diffMs = manifestDiffMs;
+            }
 
             const finalSnapshot = readTextFilesSnapshot(stagedPatchDir);
             const unifiedPatch = buildUnifiedPatchFromSnapshots(baselineSnapshot, finalSnapshot);

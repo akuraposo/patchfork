@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+!fixtures/**/node_modules/
+!fixtures/**/node_modules/**
 .pnp
 .pnp.js
 
@@ -28,4 +30,13 @@ npm-debug.log*
 Thumbs.db
 tsconfig.tsbuildinfo
 *.mp4
+
+# Internal hackathon planning & audit scratchpads
+RUBRIC.md
+CONTRACT.md
+AUDIT_REPORT.md
+JUDGE_VERDICT.md
+COMPETITOR_MAP.md
+PITCH_*.md
+
 
