@@ -1,0 +1,10 @@
+{
+  "name": "webhook-signer",
+  "version": "2.0.1",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "scripts": {
+    "postinstall": "node ./postinstall.mjs"
+  }
+}

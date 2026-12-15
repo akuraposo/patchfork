@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PatchFork — Speculative Dependency &amp; CVE Remediation Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-background": "#e5e2e1",
+            "surface-bright": "#3a3939",
+            "inverse-surface": "#e5e2e1",
+            "primary-fixed-dim": "#c8c6c8",
+            "tertiary-fixed-dim": "#cec4c4",
+            "signal-red": "#FF3B30",
+            "primary-surface": "#111114",
+            "secondary-container": "#47464a",
+            "tertiary": "#cec4c4",
+            "primary-ink": "#FAFAFA",
+            "outline": "#919095",
+            "surface-container-high": "#2b2a2a",
+            "border-active": "#3F3F46",
+            "surface": "#141313",
+            "on-secondary-fixed-variant": "#47464a",
+            "inverse-primary": "#5f5e60",
+            "tertiary-fixed": "#ebe0df",
+            "surface-container-low": "#1c1b1b",
+            "background": "#141313",
+            "secondary-fixed": "#e4e1e6",
+            "outline-variant": "#47464a",
+            "secondary-ink": "#A1A1AA",
+            "on-error-container": "#ffdad6",
+            "subtle-track": "#1F1F23",
+            "on-tertiary-fixed-variant": "#4c4545",
+            "on-surface": "#e5e2e1",
+            "on-primary-container": "#7a787b",
+            "primary": "#c8c6c8",
+            "surface-variant": "#353434",
+            "on-tertiary-fixed": "#1f1a1a",
+            "primary-fixed": "#e5e1e4",
+            "error-container": "#93000a",
+            "error": "#ffb4ab",
+            "elevated-surface": "#18181B",
+            "primary-container": "#09090b",
+            "secondary-fixed-dim": "#c8c5ca",
+            "phosphor-green": "#10B981",
+            "surface-container-lowest": "#0e0e0e",
+            "border-default": "#27272A",
+            "on-surface-variant": "#c8c5ca",
+            "canvas": "#09090B",
+            "on-primary-fixed-variant": "#474649",
+            "archil-ice": "#38BDF8",
+            "tertiary-container": "#0c0808",
+            "on-secondary-fixed": "#1b1b1e",
+            "surface-tint": "#c8c6c8",
+            "amber-warning": "#F59E0B",
+            "muted-ink": "#71717A",
+            "on-primary-fixed": "#1c1b1d",
+            "on-secondary": "#303033",
+            "on-tertiary-container": "#7f7777",
+            "on-tertiary": "#352f2f",
+            "secondary": "#c8c5ca",
+            "surface-container": "#201f1f",
+            "on-secondary-container": "#b7b4b8",
+            "on-error": "#690005",
+            "inverse-on-surface": "#313030",
+            "surface-container-highest": "#353434",
+            "surface-dim": "#141313",
+            "on-primary": "#313032"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "16px",
+            "space-xs": "4px",
+            "gutter": "16px",
+            "space-xl": "32px",
+            "space-sm": "8px",
+            "space-lg": "24px",
+            "margin": "24px"
+          },
+          "fontFamily": {
+            "kpi-value": ["JetBrains Mono"],
+            "page-title": ["Inter"],
+            "section-header": ["Inter"],
+            "micro-label": ["Inter"],
+            "body": ["Inter"]
+          },
+          "fontSize": {
+            "kpi-value": ["20px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "page-title": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "section-header": ["13px", { "lineHeight": "18px", "fontWeight": "600" }],
+            "micro-label": ["11px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body": ["13px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom subtle scrollbar for terminal wells */
+    .terminal-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .terminal-scroll::-webkit-scrollbar-track {
+      background: #18181B;
+    }
+    .terminal-scroll::-webkit-scrollbar-thumb {
+      background: #27272A;
+      border-radius: 3px;
+    }
+    .terminal-scroll::-webkit-scrollbar-thumb:hover {
+      background: #3F3F46;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-primary-ink font-body text-body antialiased selection:bg-archil-ice/20 selection:text-primary-ink min-h-screen flex flex-col">
+<!-- 1. Top 52px Command Header Bar -->
+<header class="bg-primary-surface dark:bg-primary-surface border-b border-border-default dark:border-border-default w-full h-[52px] flex items-center shrink-0">
+<div class="flex justify-between items-center px-space-md w-full max-w-[1440px] mx-auto">
+<!-- Left: Wordmark + ARCHIL pill + Scenario Selector Tabs -->
+<div class="flex items-center gap-space-lg">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-archil-ice text-[20px]">call_split</span>
+<span class="text-page-title font-page-title text-primary-ink dark:text-primary-ink tracking-tight font-semibold">PatchFork</span>
+<span class="px-1.5 py-0.5 rounded-lg bg-subtle-track border border-border-default font-micro-label text-micro-label text-archil-ice tracking-wider">ARCHIL</span>
+</div>
+<div class="h-4 w-px bg-border-default"></div>
+<!-- Scenario Selector Tabs -->
+<nav aria-label="Scenarios" class="flex items-center gap-1">
+<button class="scenario-tab px-2.5 py-1 rounded-lg bg-subtle-track border border-border-active text-primary-ink font-micro-label text-micro-label transition-colors duration-150" data-scenario="acme" type="button">
+            acme-billing-api (Upgrade Race)
+          </button>
+<button class="scenario-tab px-2.5 py-1 rounded-lg border border-transparent text-secondary-ink hover:text-primary-ink hover:bg-subtle-track font-micro-label text-micro-label transition-colors duration-150" data-scenario="webhook" type="button">
+            webhook-worker (CVE Quarantine)
+          </button>
+<button class="scenario-tab px-2.5 py-1 rounded-lg border border-transparent text-secondary-ink hover:text-primary-ink hover:bg-subtle-track font-micro-label text-micro-label transition-colors duration-150" data-scenario="custom" type="button">
+            Custom Repo
+          </button>
+</nav>
+</div>
+<!-- Right: Navigation Tabs + Primary Action -->
+<div class="flex items-center gap-space-lg">
+<nav aria-label="Primary Navigation" class="flex items-center gap-space-md h-[52px]">
+<a class="h-full flex items-center text-micro-label font-micro-label text-primary-ink dark:text-primary-ink border-b-2 border-archil-ice dark:border-archil-ice pb-1 pt-1 transition-colors duration-150" href="#">
+            Mission Control
+          </a>
+<a class="h-full flex items-center text-micro-label font-micro-label text-secondary-ink dark:text-secondary-ink pb-1 pt-1 hover:text-primary-ink dark:hover:text-primary-ink transition-colors duration-150" href="#">
+            Diff Inspector
+          </a>
+<a class="h-full flex items-center text-micro-label font-micro-label text-secondary-ink dark:text-secondary-ink pb-1 pt-1 hover:text-primary-ink dark:hover:text-primary-ink transition-colors duration-150" href="#">
+            SQLite Ledger
+          </a>
+</nav>
+<button class="px-3 py-1.5 rounded-lg bg-primary-ink text-canvas font-section-header text-micro-label font-semibold hover:bg-primary-fixed transition-colors duration-150 active:scale-95 flex items-center gap-1.5" id="run-fork-btn" type="button">
+<span class="material-symbols-outlined text-[15px]">play_arrow</span>
+<span>Run Speculative Fork</span>
+</button>
+</div>
+</div>
+</header>
+<!-- 2. Compact 48px Archil Telemetry Strip -->
+<section aria-label="Archil Telemetry Strip" class="bg-primary-surface border-b border-border-default w-full h-[48px] flex items-center shrink-0">
+<div class="w-full max-w-[1440px] mx-auto px-space-md grid grid-cols-5 divide-x divide-border-default h-full">
+<div class="flex items-center justify-between pr-space-md">
+<span class="font-micro-label text-micro-label text-muted-ink tracking-wider">DISK</span>
+<span class="font-kpi-value text-body text-primary-ink tabular-nums">dsk-9f2a8c</span>
+</div>
+<div class="flex items-center justify-between px-space-md">
+<span class="font-micro-label text-micro-label text-muted-ink tracking-wider">CHECKPOINT</span>
+<span class="font-kpi-value text-body text-archil-ice tabular-nums">13ms</span>
+</div>
+<div class="flex items-center justify-between px-space-md">
+<span class="font-micro-label text-micro-label text-muted-ink tracking-wider">DISK.GREP</span>
+<span class="font-kpi-value text-body text-primary-ink tabular-nums">81ms <span class="text-secondary-ink">(14 callsites)</span></span>
+</div>
+<div class="flex items-center justify-between px-space-md">
+<span class="font-micro-label text-micro-label text-muted-ink tracking-wider">3x COW FORK</span>
+<span class="font-kpi-value text-body text-phosphor-green tabular-nums">34ms <span class="text-secondary-ink">(0 MB copied)</span></span>
+</div>
+<div class="flex items-center justify-between pl-space-md">
+<span class="font-micro-label text-micro-label text-muted-ink tracking-wider">ARCHIL DIFF</span>
+<span class="font-kpi-value text-body text-primary-ink tabular-nums">19ms</span>
+</div>
+</div>
+</section>
+<!-- Main Workbench Content -->
+<main class="w-full max-w-[1440px] mx-auto px-space-md py-space-md flex-1 flex flex-col gap-gutter">
+<!-- 3. Tactical Branch Graph Panel (180px height) -->
+<section aria-label="Tactical Branch Graph" class="bg-primary-surface border border-border-default rounded-xl h-[180px] p-space-md flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="font-section-header text-section-header text-primary-ink">Speculative CoW Execution DAG</span>
+<span class="font-kpi-value text-micro-label text-muted-ink tabular-nums">snap-04f1e2</span>
+</div>
+<div class="flex items-center gap-space-md font-micro-label text-micro-label text-secondary-ink">
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-signal-red"></span>Failed</span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-warning"></span>Penalized</span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-phosphor-green"></span>Winner</span>
+</div>
+</div>
+<!-- Clean Horizontal SVG DAG -->
+<div class="w-full h-[120px] flex items-center">
+<svg class="w-full h-full overflow-visible" fill="none" viewbox="0 0 1360 120" xmlns="http://www.w3.org/2000/svg">
+<!-- Branch Paths -->
+<!-- Top branch: minimal-shim -->
+<path d="M 248 60 C 330 60, 350 22, 430 22 L 1040 22" stroke="#27272A" stroke-width="1.5"></path>
+<path d="M 248 60 C 330 60, 350 22, 430 22 L 540 22" stroke="#FF3B30" stroke-opacity="0.6" stroke-width="1.5"></path>
+<!-- Middle branch: surgical-override -->
+<line stroke="#27272A" stroke-width="1.5" x1="248" x2="1040" y1="60" y2="60"></line>
+<line stroke="#F59E0B" stroke-opacity="0.6" stroke-width="1.5" x1="248" x2="540" y1="60" y2="60"></line>
+<!-- Bottom branch: full-codemod -->
+<path d="M 248 60 C 330 60, 350 98, 430 98 L 1040 98" stroke="#27272A" stroke-width="1.5"></path>
+<path d="M 248 60 C 330 60, 350 98, 430 98 L 540 98" stroke="#10B981" stroke-opacity="0.7" stroke-width="1.5"></path>
+<!-- Root Node: hydrated-base (1.4 GB) -->
+<g transform="translate(0, 40)">
+<rect fill="#18181B" height="40" rx="6" stroke="#3F3F46" stroke-width="1" width="248" x="0" y="0"></rect>
+<circle cx="18" cy="20" fill="#38BDF8" r="4"></circle>
+<text fill="#FAFAFA" font-family="JetBrains Mono, monospace" font-size="12" font-weight="500" x="32" y="17">hydrated-base</text>
+<text fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="10" x="32" y="31">1.4 GB • rootfs</text>
+</g>
+<!-- Branch 1 Node: minimal-shim -->
+<g transform="translate(430, 6)">
+<rect fill="#18181B" height="32" rx="6" stroke="#27272A" stroke-width="1" width="610" x="0" y="0"></rect>
+<circle cx="16" cy="16" fill="#FF3B30" r="4.5"></circle>
+<text fill="#FAFAFA" font-family="JetBrains Mono, monospace" font-size="12" font-weight="500" x="30" y="20">minimal-shim</text>
+<text fill="#FF3B30" font-family="JetBrains Mono, monospace" font-size="11" x="200" y="20">FAILED 35/38</text>
+<text fill="#71717A" font-family="JetBrains Mono, monospace" font-size="11" x="350" y="20">tsc: 3 type errors • 12 files</text>
+</g>
+<!-- Branch 2 Node: surgical-override -->
+<g transform="translate(430, 44)">
+<rect fill="#18181B" height="32" rx="6" stroke="#27272A" stroke-width="1" width="610" x="0" y="0"></rect>
+<circle cx="16" cy="16" fill="#F59E0B" r="4.5"></circle>
+<text fill="#FAFAFA" font-family="JetBrains Mono, monospace" font-size="12" font-weight="500" x="30" y="20">surgical-override</text>
+<text fill="#F59E0B" font-family="JetBrains Mono, monospace" font-size="11" x="200" y="20">38/38 tests</text>
+<text fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="11" x="350" y="20">47 POSIX mutations (penalized)</text>
+</g>
+<!-- Branch 3 Node: full-codemod -->
+<g transform="translate(430, 82)">
+<rect fill="#18181B" height="32" rx="6" stroke="#10B981" stroke-opacity="0.4" stroke-width="1" width="610" x="0" y="0"></rect>
+<circle cx="16" cy="16" fill="#10B981" r="4.5"></circle>
+<text fill="#FAFAFA" font-family="JetBrains Mono, monospace" font-size="12" font-weight="500" x="30" y="20">full-codemod</text>
+<text fill="#10B981" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" x="200" y="20">WINNER 38/38 tests</text>
+<text fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="11" x="350" y="20">5 files • minimal footprint</text>
+</g>
+<!-- Right-side Merge/Selection Indicator -->
+<g transform="translate(1068, 82)">
+<rect fill="#18181B" height="32" rx="6" stroke="#27272A" stroke-width="1" width="290" x="0" y="0"></rect>
+<text fill="#10B981" font-family="JetBrains Mono, monospace" font-size="11" x="14" y="20">✓ verified.patch ready (4.2 KB)</text>
+</g>
+</svg>
+</div>
+</section>
+<!-- 4. 3 Equal-Width Side-by-Side Branch Execution Lane Cards -->
+<section aria-label="Branch Execution Lanes" class="grid grid-cols-3 gap-gutter flex-1 min-h-0">
+<!-- Card 1: minimal-shim -->
+<article class="bg-primary-surface border border-border-default rounded-xl p-space-md flex flex-col justify-between gap-space-md">
+<div class="flex flex-col gap-space-md">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-2 h-2 rounded-full bg-signal-red"></span>
+<h2 class="font-kpi-value text-section-header text-primary-ink font-semibold">minimal-shim</h2>
+</div>
+<span class="px-2 py-0.5 rounded-lg bg-signal-red/10 border border-signal-red/30 text-signal-red font-micro-label text-micro-label tracking-wider">FAILED</span>
+</div>
+<!-- Metrics Row -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-micro-label text-micro-label text-muted-ink">TEST SUITE</span>
+<span class="font-kpi-value text-body text-signal-red tabular-nums">35/38</span>
+</div>
+<div class="w-full h-1.5 bg-subtle-track rounded-full overflow-hidden">
+<div class="h-full bg-signal-red rounded-full" style="width: 92%"></div>
+</div>
+</div>
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm flex flex-col justify-between">
+<span class="font-micro-label text-micro-label text-muted-ink">POSIX DIFF</span>
+<span class="font-kpi-value text-body text-primary-ink tabular-nums">12 files <span class="text-secondary-ink text-micro-label">(19 mut)</span></span>
+</div>
+</div>
+<!-- Terminal Stdout Log Well -->
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm flex flex-col gap-1.5">
+<div class="flex items-center justify-between border-b border-border-default pb-1.5">
+<span class="font-micro-label text-micro-label text-muted-ink">STDOUT / STDERR</span>
+<span class="font-kpi-value text-micro-label text-signal-red tabular-nums">exit 1</span>
+</div>
+<pre class="font-kpi-value text-micro-label text-secondary-ink leading-relaxed overflow-x-auto terminal-scroll h-[230px]"><span class="text-muted-ink">$ tsc --noEmit &amp;&amp; vitest run</span>
+<span class="text-signal-red">error TS2345:</span> Argument of type 'Stripe.Invoice' is not assignable to parameter of type 'InvoicePayload'.
+  <span class="text-muted-ink">src/billing/webhook.ts:42:18</span>
+<span class="text-signal-red">error TS2339:</span> Property 'payment_intent' does not exist on type 'Event.Data'.
+  <span class="text-muted-ink">src/billing/reconcile.ts:109:27</span>
+
+<span class="text-signal-red">FAIL</span>  tests/billing/webhook.test.ts
+  <span class="text-signal-red">✕</span> handles v14 invoice.finalized (18ms)
+  <span class="text-signal-red">✕</span> verifies idempotency key (9ms)
+  <span class="text-signal-red">✕</span> rejects stale signature (4ms)
+
+<span class="text-muted-ink">Tests:</span> <span class="text-signal-red">3 failed</span>, 35 passed (38)</pre>
+</div>
+</div>
+<div class="pt-space-xs border-t border-border-default flex items-center justify-between font-micro-label text-micro-label text-muted-ink">
+<span>Runtime: <span class="font-kpi-value text-secondary-ink tabular-nums">1.84s</span></span>
+<span>Fork ID: <span class="font-kpi-value text-secondary-ink tabular-nums">cow-1a8f</span></span>
+</div>
+</article>
+<!-- Card 2: surgical-override -->
+<article class="bg-primary-surface border border-border-default rounded-xl p-space-md flex flex-col justify-between gap-space-md">
+<div class="flex flex-col gap-space-md">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-2 h-2 rounded-full bg-amber-warning"></span>
+<h2 class="font-kpi-value text-section-header text-primary-ink font-semibold">surgical-override</h2>
+</div>
+<span class="px-2 py-0.5 rounded-lg bg-amber-warning/10 border border-amber-warning/30 text-amber-warning font-micro-label text-micro-label tracking-wider">PENALIZED</span>
+</div>
+<!-- Metrics Row -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-micro-label text-micro-label text-muted-ink">TEST SUITE</span>
+<span class="font-kpi-value text-body text-phosphor-green tabular-nums">38/38</span>
+</div>
+<div class="w-full h-1.5 bg-subtle-track rounded-full overflow-hidden">
+<div class="h-full bg-phosphor-green rounded-full" style="width: 100%"></div>
+</div>
+</div>
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm flex flex-col justify-between">
+<span class="font-micro-label text-micro-label text-muted-ink">POSIX DIFF</span>
+<span class="font-kpi-value text-body text-amber-warning tabular-nums">47 mutations</span>
+</div>
+</div>
+<!-- Terminal Stdout Log Well -->
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm flex flex-col gap-1.5">
+<div class="flex items-center justify-between border-b border-border-default pb-1.5">
+<span class="font-micro-label text-micro-label text-muted-ink">STDOUT / ARCHIL AUDIT</span>
+<span class="font-kpi-value text-micro-label text-amber-warning tabular-nums">exit 0 (warn)</span>
+</div>
+<pre class="font-kpi-value text-micro-label text-secondary-ink leading-relaxed overflow-x-auto terminal-scroll h-[230px]"><span class="text-muted-ink">$ tsc --noEmit &amp;&amp; vitest run</span>
+<span class="text-phosphor-green">PASS</span>  tests/billing/webhook.test.ts (38/38)
+
+<span class="text-amber-warning">[archil-audit] WARN:</span> High POSIX write entropy
+  ↳ <span class="text-primary-ink">47</span> mutations across <span class="text-primary-ink">19</span> files
+  ↳ Modified <span class="text-amber-warning">node_modules/.pnpm/stripe@14.2.0</span>
+  ↳ Unpinned lockfile override detected
+  ↳ <span class="text-amber-warning">PENALTY -25 pts:</span> Non-hermetic vendor patch
+
+<span class="text-muted-ink">Score:</span> <span class="text-amber-warning">75/100</span> (Passed tests, failed hygiene)</pre>
+</div>
+</div>
+<div class="pt-space-xs border-t border-border-default flex items-center justify-between font-micro-label text-micro-label text-muted-ink">
+<span>Runtime: <span class="font-kpi-value text-secondary-ink tabular-nums">2.11s</span></span>
+<span>Fork ID: <span class="font-kpi-value text-secondary-ink tabular-nums">cow-2b4c</span></span>
+</div>
+</article>
+<!-- Card 3: full-codemod (WINNER) -->
+<article class="bg-primary-surface border border-phosphor-green/40 rounded-xl p-space-md flex flex-col justify-between gap-space-md">
+<div class="flex flex-col gap-space-md">
+<!-- Card Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-2 h-2 rounded-full bg-phosphor-green"></span>
+<h2 class="font-kpi-value text-section-header text-primary-ink font-semibold">full-codemod</h2>
+</div>
+<span class="px-2 py-0.5 rounded-lg bg-phosphor-green/10 border border-phosphor-green/30 text-phosphor-green font-micro-label text-micro-label tracking-wider">WINNER</span>
+</div>
+<!-- Metrics Row -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-micro-label text-micro-label text-muted-ink">TEST SUITE</span>
+<span class="font-kpi-value text-body text-phosphor-green tabular-nums">38/38</span>
+</div>
+<div class="w-full h-1.5 bg-subtle-track rounded-full overflow-hidden">
+<div class="h-full bg-phosphor-green rounded-full" style="width: 100%"></div>
+</div>
+</div>
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm flex flex-col justify-between">
+<span class="font-micro-label text-micro-label text-muted-ink">POSIX DIFF</span>
+<span class="font-kpi-value text-body text-phosphor-green tabular-nums">5 files <span class="text-secondary-ink text-micro-label">(clean)</span></span>
+</div>
+</div>
+<!-- Terminal Stdout Log Well -->
+<div class="bg-elevated-surface border border-border-default rounded-xl p-space-sm flex flex-col gap-1.5">
+<div class="flex items-center justify-between border-b border-border-default pb-1.5">
+<span class="font-micro-label text-micro-label text-muted-ink">STDOUT / ARCHIL AUDIT</span>
+<span class="font-kpi-value text-micro-label text-phosphor-green tabular-nums">exit 0</span>
+</div>
+<pre class="font-kpi-value text-micro-label text-secondary-ink leading-relaxed overflow-x-auto terminal-scroll h-[180px]"><span class="text-muted-ink">$ tsc --noEmit &amp;&amp; vitest run</span>
+<span class="text-phosphor-green">PASS</span>  tests/billing/webhook.test.ts (38/38)
+
+<span class="text-phosphor-green">[archil-audit] OK:</span> Minimal hermetic diff
+  ↳ <span class="text-primary-ink">5</span> source files updated via AST codemod
+  ↳ <span class="text-primary-ink">0</span> node_modules mutations
+  ↳ Verified against <span class="text-archil-ice">stripe@14.2.0</span>
+
+<span class="text-muted-ink">Score:</span> <span class="text-phosphor-green">100/100</span> (Promoted to verified.patch)</pre>
+</div>
+</div>
+<!-- Bottom Action Bar -->
+<div class="flex items-center gap-space-sm pt-space-xs">
+<button class="flex-1 px-3 py-2 rounded-lg bg-subtle-track border border-border-default hover:border-border-active text-primary-ink font-micro-label text-micro-label font-medium transition-colors duration-150 flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[15px]">difference</span>
+<span>Inspect Dual Diff</span>
+</button>
+<button class="flex-1 px-3 py-2 rounded-lg bg-phosphor-green text-canvas font-micro-label text-micro-label font-semibold hover:bg-phosphor-green/90 transition-colors duration-150 flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[15px]">download</span>
+<span>Download verified.patch</span>
+</button>
+</div>
+</article>
+</section>
+</main>
+<script>
+    // Scenario tab switching interaction
+    const scenarioTabs = document.querySelectorAll('.scenario-tab');
+    scenarioTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        scenarioTabs.forEach(t => {
+          t.classList.remove('bg-subtle-track', 'border-border-active', 'text-primary-ink');
+          t.classList.add('border-transparent', 'text-secondary-ink');
+        });
+        tab.classList.add('bg-subtle-track', 'border-border-active', 'text-primary-ink');
+        tab.classList.remove('border-transparent', 'text-secondary-ink');
+      });
+    });
+
+    // Run Speculative Fork subtle feedback
+    const runBtn = document.getElementById('run-fork-btn');
+    runBtn.addEventListener('click', () => {
+      const label = runBtn.querySelector('span:last-child');
+      const orig = label.textContent;
+      label.textContent = 'Forking (34ms)...';
+      setTimeout(() => {
+        label.textContent = orig;
+      }, 900);
+    });
+  </script>
+</body></html>

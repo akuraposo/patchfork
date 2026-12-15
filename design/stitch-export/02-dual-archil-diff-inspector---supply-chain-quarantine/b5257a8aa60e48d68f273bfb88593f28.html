@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PatchFork — Diff Inspector</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "phosphor-green": "#10B981",
+            "secondary-fixed": "#e4e1e6",
+            "on-error": "#690005",
+            "on-primary-fixed-variant": "#474649",
+            "inverse-primary": "#5f5e60",
+            "elevated-surface": "#18181B",
+            "on-tertiary-container": "#7f7777",
+            "on-secondary": "#303033",
+            "primary-surface": "#111114",
+            "border-active": "#3F3F46",
+            "error": "#ffb4ab",
+            "surface-bright": "#3a3939",
+            "on-secondary-container": "#b7b4b8",
+            "surface-container": "#201f1f",
+            "on-surface-variant": "#c8c5ca",
+            "outline-variant": "#47464a",
+            "tertiary": "#cec4c4",
+            "on-error-container": "#ffdad6",
+            "on-primary": "#313032",
+            "on-primary-container": "#7a787b",
+            "primary-fixed": "#e5e1e4",
+            "subtle-track": "#1F1F23",
+            "primary-ink": "#FAFAFA",
+            "surface-dim": "#141313",
+            "primary-fixed-dim": "#c8c6c8",
+            "on-surface": "#e5e2e1",
+            "primary-container": "#09090b",
+            "canvas": "#09090B",
+            "signal-red": "#FF3B30",
+            "surface-container-lowest": "#0e0e0e",
+            "surface-tint": "#c8c6c8",
+            "archil-ice": "#38BDF8",
+            "on-tertiary": "#352f2f",
+            "surface-container-high": "#2b2a2a",
+            "on-background": "#e5e2e1",
+            "on-tertiary-fixed": "#1f1a1a",
+            "surface-container-highest": "#353434",
+            "inverse-surface": "#e5e2e1",
+            "surface-variant": "#353434",
+            "inverse-on-surface": "#313030",
+            "on-tertiary-fixed-variant": "#4c4545",
+            "on-secondary-fixed-variant": "#47464a",
+            "on-primary-fixed": "#1c1b1d",
+            "surface": "#141313",
+            "muted-ink": "#71717A",
+            "tertiary-container": "#0c0808",
+            "secondary": "#c8c5ca",
+            "secondary-container": "#47464a",
+            "border-default": "#27272A",
+            "error-container": "#93000a",
+            "primary": "#c8c6c8",
+            "tertiary-fixed-dim": "#cec4c4",
+            "secondary-fixed-dim": "#c8c5ca",
+            "amber-warning": "#F59E0B",
+            "on-secondary-fixed": "#1b1b1e",
+            "background": "#141313",
+            "outline": "#919095",
+            "tertiary-fixed": "#ebe0df",
+            "surface-container-low": "#1c1b1b",
+            "secondary-ink": "#A1A1AA"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "16px",
+            "gutter": "16px",
+            "space-xs": "4px",
+            "margin": "24px",
+            "space-xl": "32px",
+            "space-sm": "8px",
+            "space-lg": "24px"
+          },
+          "fontFamily": {
+            "page-title": ["Inter"],
+            "kpi-value": ["JetBrains Mono"],
+            "section-header": ["Inter"],
+            "body": ["Inter"],
+            "micro-label": ["Inter"]
+          },
+          "fontSize": {
+            "page-title": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "kpi-value": ["20px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "section-header": ["13px", { "lineHeight": "18px", "fontWeight": "600" }],
+            "body": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "micro-label": ["11px", { "lineHeight": "16px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom thin obsidian scrollbar for code wells */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #18181B;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272A;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3F3F46;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-primary-ink font-body text-body min-h-screen flex flex-col antialiased selection:bg-archil-ice/20 selection:text-primary-ink">
+<!-- 1. Top Command Header (52px height, #111114 background, 1px solid #27272A bottom border) -->
+<header class="sticky top-0 z-30 h-[52px] w-full bg-primary-surface dark:bg-primary-surface border-b border-border-default dark:border-border-default flex items-center">
+<div class="flex justify-between items-center px-space-md w-full max-w-[1440px] mx-auto">
+<!-- Left: Brand Mark + ARCHIL Pill Badge + Scenario Switcher Pills -->
+<div class="flex items-center gap-space-lg">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-archil-ice text-[18px]">fork_right</span>
+<span class="text-page-title font-page-title text-primary-ink dark:text-primary-ink tracking-tight">PatchFork</span>
+<span class="px-1.5 py-0.5 rounded bg-archil-ice/10 border border-archil-ice/25 text-archil-ice font-micro-label text-micro-label tracking-wider">ARCHIL</span>
+</div>
+<!-- Center-Left: Scenario Switcher Pills -->
+<div class="hidden xl:flex items-center gap-1.5 bg-canvas p-1 rounded-lg border border-border-default">
+<button class="scenario-pill px-2.5 py-1 rounded text-micro-label font-micro-label text-secondary-ink hover:text-primary-ink hover:bg-subtle-track transition-colors duration-150" data-scenario="acme" type="button">
+            acme-billing-api (Upgrade Race)
+          </button>
+<button class="scenario-pill px-2.5 py-1 rounded text-micro-label font-micro-label bg-subtle-track text-primary-ink border border-border-active transition-colors duration-150" data-scenario="webhook" type="button">
+            webhook-worker (CVE Quarantine)
+          </button>
+<button class="scenario-pill px-2.5 py-1 rounded text-micro-label font-micro-label text-secondary-ink hover:text-primary-ink hover:bg-subtle-track transition-colors duration-150" data-scenario="custom" type="button">
+            Custom Repo
+          </button>
+</div>
+</div>
+<!-- Center-Right: Navigation Tabs + Right: Primary CTA -->
+<div class="flex items-center gap-space-lg">
+<nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-space-lg">
+<a class="text-micro-label font-micro-label text-secondary-ink dark:text-secondary-ink pb-1 hover:text-primary-ink dark:hover:text-primary-ink hover:bg-subtle-track dark:hover:bg-subtle-track px-1.5 pt-1 rounded-t transition-colors duration-150" href="#">Mission Control</a>
+<a class="text-micro-label font-micro-label text-primary-ink dark:text-primary-ink border-b-2 border-archil-ice dark:border-archil-ice pb-1 px-1.5 pt-1 transition-colors duration-150" href="#">Diff Inspector</a>
+<a class="text-micro-label font-micro-label text-secondary-ink dark:text-secondary-ink pb-1 hover:text-primary-ink dark:hover:text-primary-ink hover:bg-subtle-track dark:hover:bg-subtle-track px-1.5 pt-1 rounded-t transition-colors duration-150" href="#">SQLite Ledger</a>
+</nav>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-ink text-canvas font-section-header text-section-header hover:bg-secondary-fixed active:scale-95 transition-all duration-150" id="run-fork-btn" type="button">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+<span>Run Speculative Fork</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content Container (max-w-[1440px]) -->
+<main class="flex-1 w-full max-w-[1440px] mx-auto px-space-md py-space-md flex flex-col gap-space-md">
+<!-- 2. Top Alert Banner -->
+<section aria-label="Quarantine Alert" class="w-full bg-signal-red/10 border border-signal-red/25 rounded-xl px-space-md py-2.5 flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-signal-red text-[18px] shrink-0">gpp_maybe</span>
+<p class="font-body text-body text-primary-ink">
+<span class="font-section-header text-signal-red">SUPPLY-CHAIN QUARANTINE TRIGGERED</span> — Firecracker egress policy blocked outbound postinstall probe to <span class="font-kpi-value text-signal-red">exfil.invalid:443</span>; <span class="font-kpi-value text-primary-ink">archil diff</span> caught 2 unauthorized untracked writes invisible to <span class="font-kpi-value text-primary-ink">git status</span>.
+        </p>
+</div>
+<span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-signal-red/15 border border-signal-red/30 text-signal-red font-kpi-value text-micro-label tabular-nums shrink-0">
+        POLICY: DENY-ALL-EGRESS
+      </span>
+</section>
+<!-- 3. Main Area — 2 Side-by-Side Forensic Panels (50/50 split, grid-cols-2 with 16px gap) -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-space-md flex-1 min-h-0">
+<!-- LEFT PANEL: Git Status / Git Patch -->
+<div class="bg-primary-surface border border-border-default rounded-xl flex flex-col overflow-hidden">
+<!-- Panel Header -->
+<div class="px-space-md py-3 border-b border-border-default flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary-ink text-[16px]">difference</span>
+<h2 class="font-section-header text-section-header text-primary-ink">git status / Git Patch (-- src/)</h2>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-phosphor-green/10 border border-phosphor-green/25 text-phosphor-green font-micro-label text-micro-label tracking-wide">
+<span class="w-1.5 h-1.5 rounded-full bg-phosphor-green"></span>
+            GIT SEES: 2 FILES (CLEAN)
+          </span>
+</div>
+<!-- Code Well (#18181B background, 1px solid #27272A border, 6px radius, JetBrains Mono 13px tabular-nums) -->
+<div class="p-space-md flex-1 flex flex-col">
+<div class="bg-elevated-surface border border-border-default rounded-lg flex-1 overflow-auto font-kpi-value text-body tabular-nums">
+<!-- File 1: package.json -->
+<div class="px-3 py-1.5 bg-subtle-track border-b border-border-default flex items-center justify-between text-micro-label text-secondary-ink">
+<span>diff --git a/package.json b/package.json</span>
+<span class="text-phosphor-green">+1 -1</span>
+</div>
+<div class="py-2 text-body leading-5">
+<div class="flex px-3 text-muted-ink">
+<span class="w-9 select-none text-right pr-3">14</span>
+<span class="w-9 select-none text-right pr-3">14</span>
+<span>  "dependencies": {</span>
+</div>
+<div class="flex px-3 text-muted-ink">
+<span class="w-9 select-none text-right pr-3">15</span>
+<span class="w-9 select-none text-right pr-3">15</span>
+<span>    "express": "^4.19.2",</span>
+</div>
+<div class="flex px-3 bg-signal-red/10 text-signal-red">
+<span class="w-9 select-none text-right pr-3 text-signal-red/70">16</span>
+<span class="w-9 select-none text-right pr-3"></span>
+<span>-   "webhook-cli": "2.4.0",</span>
+</div>
+<div class="flex px-3 bg-phosphor-green/10 text-phosphor-green">
+<span class="w-9 select-none text-right pr-3"></span>
+<span class="w-9 select-none text-right pr-3 text-phosphor-green/70">16</span>
+<span>+   "webhook-cli": "2.4.1-patched",</span>
+</div>
+<div class="flex px-3 text-muted-ink">
+<span class="w-9 select-none text-right pr-3">17</span>
+<span class="w-9 select-none text-right pr-3">17</span>
+<span>    "zod": "^3.23.8"</span>
+</div>
+<div class="flex px-3 text-muted-ink">
+<span class="w-9 select-none text-right pr-3">18</span>
+<span class="w-9 select-none text-right pr-3">18</span>
+<span>  }</span>
+</div>
+</div>
+<!-- File 2: src/verify.ts -->
+<div class="px-3 py-1.5 bg-subtle-track border-y border-border-default flex items-center justify-between text-micro-label text-secondary-ink">
+<span>diff --git a/src/verify.ts b/src/verify.ts</span>
+<span class="text-phosphor-green">+4 -1</span>
+</div>
+<div class="py-2 text-body leading-5">
+<div class="flex px-3 text-muted-ink">
+<span class="w-9 select-none text-right pr-3">41</span>
+<span class="w-9 select-none text-right pr-3">41</span>
+<span>export function verifyWebhookSig(payload: Buffer, sig: string) {</span>
+</div>
+<div class="flex px-3 bg-signal-red/10 text-signal-red">
+<span class="w-9 select-none text-right pr-3 text-signal-red/70">42</span>
+<span class="w-9 select-none text-right pr-3"></span>
+<span>-  return hmacSha256(payload, SECRET) === sig;</span>
+</div>
+<div class="flex px-3 bg-phosphor-green/10 text-phosphor-green">
+<span class="w-9 select-none text-right pr-3"></span>
+<span class="w-9 select-none text-right pr-3 text-phosphor-green/70">42</span>
+<span>+  const expected = Buffer.from(hmacSha256(payload, SECRET), "hex");</span>
+</div>
+<div class="flex px-3 bg-phosphor-green/10 text-phosphor-green">
+<span class="w-9 select-none text-right pr-3"></span>
+<span class="w-9 select-none text-right pr-3 text-phosphor-green/70">43</span>
+<span>+  const actual = Buffer.from(sig, "hex");</span>
+</div>
+<div class="flex px-3 bg-phosphor-green/10 text-phosphor-green">
+<span class="w-9 select-none text-right pr-3"></span>
+<span class="w-9 select-none text-right pr-3 text-phosphor-green/70">44</span>
+<span>+  if (expected.length !== actual.length) return false;</span>
+</div>
+<div class="flex px-3 bg-phosphor-green/10 text-phosphor-green">
+<span class="w-9 select-none text-right pr-3"></span>
+<span class="w-9 select-none text-right pr-3 text-phosphor-green/70">45</span>
+<span>+  return timingSafeEqual(expected, actual);</span>
+</div>
+<div class="flex px-3 text-muted-ink">
+<span class="w-9 select-none text-right pr-3">46</span>
+<span class="w-9 select-none text-right pr-3">46</span>
+<span>}</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT PANEL: archil diff --name-status (Full POSIX Blast Radius) -->
+<div class="bg-primary-surface border border-border-default rounded-xl flex flex-col overflow-hidden">
+<!-- Panel Header -->
+<div class="px-space-md py-3 border-b border-border-default flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-archil-ice text-[16px]">radar</span>
+<h2 class="font-section-header text-section-header text-primary-ink">archil diff --name-status (Full POSIX Blast Radius)</h2>
+</div>
+<span class="font-kpi-value text-micro-label text-muted-ink tabular-nums">ckpt-pre-install → ckpt-verified</span>
+</div>
+<!-- Panel Body -->
+<div class="p-space-md flex-1 flex flex-col gap-space-md">
+<!-- Disk Path Mutation List (#18181B code well) -->
+<div class="bg-elevated-surface border border-border-default rounded-lg p-2 font-kpi-value text-body tabular-nums flex flex-col gap-1">
+<div class="px-2 py-1 flex items-center justify-between text-secondary-ink rounded hover:bg-subtle-track">
+<span><span class="text-archil-ice mr-2">M</span>package.json</span>
+<span class="text-micro-label text-muted-ink">tracked · 412 B</span>
+</div>
+<div class="px-2 py-1 flex items-center justify-between text-secondary-ink rounded hover:bg-subtle-track">
+<span><span class="text-archil-ice mr-2">M</span>src/verify.ts</span>
+<span class="text-micro-label text-muted-ink">tracked · 1.8 KB</span>
+</div>
+<div class="px-2 py-1 flex items-center justify-between text-secondary-ink rounded hover:bg-subtle-track">
+<span><span class="text-phosphor-green mr-2">A</span>node_modules/.pnpm/webhook-cli@2.4.1-patched/index.js</span>
+<span class="text-micro-label text-muted-ink">gitignored · 14.2 KB</span>
+</div>
+<div class="px-2 py-1 flex items-center justify-between text-secondary-ink rounded hover:bg-subtle-track">
+<span><span class="text-phosphor-green mr-2">A</span>node_modules/.pnpm/lock.yaml</span>
+<span class="text-micro-label text-muted-ink">gitignored · 48.0 KB</span>
+</div>
+<!-- Signal Red Highlighted Row 1 -->
+<div class="px-2 py-1.5 flex items-center justify-between bg-signal-red/10 border border-signal-red/25 text-signal-red rounded">
+<span class="font-medium">A .cache/.exfil-beacon (UNAUTHORIZED — GITIGNORED)</span>
+<span class="text-micro-label">uid=1000 · 644</span>
+</div>
+<!-- Signal Red Highlighted Row 2 -->
+<div class="px-2 py-1.5 flex items-center justify-between bg-signal-red/10 border border-signal-red/25 text-signal-red rounded">
+<span class="font-medium">M node_modules/.bin/webhook-cli (TAMPERED BINARY)</span>
+<span class="text-micro-label">sha256 mismatch</span>
+</div>
+</div>
+<!-- Inline Firecracker Egress Log Well -->
+<div class="bg-elevated-surface border border-border-default rounded-lg flex flex-col overflow-hidden flex-1">
+<div class="px-3 py-2 bg-subtle-track border-b border-border-default flex items-center justify-between">
+<span class="font-micro-label text-micro-label text-secondary-ink tracking-wider">FIRECRACKER EGRESS LOG</span>
+<span class="font-kpi-value text-micro-label text-muted-ink tabular-nums">vm-id: fc-9a3f-quarantine</span>
+</div>
+<div class="p-3 font-kpi-value text-micro-label tabular-nums flex flex-col gap-1.5 leading-5">
+<div class="text-muted-ink">
+<span class="text-secondary-ink">14:22:08.104</span> [EXEC] pid=1842 <span class="text-primary-ink">npm postinstall</span> (cwd=/workspace/webhook-worker)
+              </div>
+<div class="text-muted-ink">
+<span class="text-secondary-ink">14:22:08.419</span> [DNS] query A <span class="text-primary-ink">exfil.invalid</span> → 198.51.100.42
+              </div>
+<div class="px-2 py-1 rounded bg-signal-red/10 border border-signal-red/25 text-signal-red">
+<span>14:22:08.421</span> <span class="font-semibold">[EGRESS DENY]</span> tcp 198.51.100.42:443 blocked — <span class="text-primary-ink">npm postinstall</span> → <span class="underline decoration-signal-red/50">exfil.invalid:443</span>
+</div>
+<div class="text-muted-ink">
+<span class="text-secondary-ink">14:22:08.423</span> [ARCHIL] snapshot <span class="text-archil-ice">ckpt-verified</span> sealed; 2 rogue writes isolated
+              </div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- 4. Bottom Sticky Export Bar (#111114 surface, 1px solid #27272A top border) -->
+<footer class="sticky bottom-0 z-30 w-full bg-primary-surface border-t border-border-default">
+<div class="max-w-[1440px] mx-auto px-space-md py-2.5 flex flex-wrap items-center justify-between gap-space-md">
+<!-- Left: Branch Selector Pill -->
+<div class="relative">
+<button class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-subtle-track border border-border-default hover:border-border-active text-primary-ink font-kpi-value text-body tabular-nums transition-colors duration-150" id="branch-selector-btn" type="button">
+<span class="material-symbols-outlined text-archil-ice text-[16px]">account_tree</span>
+<span>Branch: quarantine-fix (cow-9a3f)</span>
+<span class="material-symbols-outlined text-secondary-ink text-[16px]">expand_more</span>
+</button>
+</div>
+<!-- Right: Secondary & Primary Export Actions -->
+<div class="flex items-center gap-space-sm">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-subtle-track border border-border-default hover:border-border-active text-primary-ink font-section-header text-section-header active:scale-95 transition-all duration-150" id="copy-cmd-btn" type="button">
+<span class="material-symbols-outlined text-[16px] text-secondary-ink">content_copy</span>
+<span id="copy-cmd-label">Copy git apply command</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-phosphor-green text-canvas font-section-header text-section-header hover:bg-phosphor-green/90 active:scale-95 transition-all duration-150" id="export-patch-btn" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Export Clean .patch</span>
+</button>
+</div>
+</div>
+</footer>
+<script>
+    // Scenario pill switcher micro-interaction
+    const scenarioPills = document.querySelectorAll('.scenario-pill');
+    scenarioPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        scenarioPills.forEach((p) => {
+          p.classList.remove('bg-subtle-track', 'text-primary-ink', 'border', 'border-border-active');
+          p.classList.add('text-secondary-ink');
+        });
+        pill.classList.remove('text-secondary-ink');
+        pill.classList.add('bg-subtle-track', 'text-primary-ink', 'border', 'border-border-active');
+      });
+    });
+
+    // Copy git apply command micro-interaction
+    const copyBtn = document.getElementById('copy-cmd-btn');
+    const copyLabel = document.getElementById('copy-cmd-label');
+    if (copyBtn && copyLabel) {
+      copyBtn.addEventListener('click', () => {
+        const cmd = 'git apply --index quarantine-fix-cow-9a3f.patch';
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(cmd).catch(() => {});
+        }
+        copyLabel.textContent = 'Copied git apply command';
+        copyBtn.classList.add('border-phosphor-green/40', 'text-phosphor-green');
+        setTimeout(() => {
+          copyLabel.textContent = 'Copy git apply command';
+          copyBtn.classList.remove('border-phosphor-green/40', 'text-phosphor-green');
+        }, 1800);
+      });
+    }
+  </script>
+</body></html>

@@ -1,0 +1,9 @@
+{
+  "name": "acme-billing-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "stripe-sdk": "13.4.0"
+  }
+}

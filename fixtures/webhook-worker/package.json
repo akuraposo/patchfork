@@ -1,0 +1,9 @@
+{
+  "name": "webhook-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "webhook-signer": "1.9.0"
+  }
+}

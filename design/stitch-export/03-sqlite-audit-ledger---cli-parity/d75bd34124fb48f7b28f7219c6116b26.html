@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PatchFork — SQLite Ledger</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "border-default": "#27272A",
+            "on-error": "#690005",
+            "on-primary-container": "#7a787b",
+            "inverse-primary": "#5f5e60",
+            "primary-fixed-dim": "#c8c6c8",
+            "primary-surface": "#111114",
+            "archil-ice": "#38BDF8",
+            "inverse-on-surface": "#313030",
+            "surface-container-highest": "#353434",
+            "tertiary-fixed": "#ebe0df",
+            "secondary": "#c8c5ca",
+            "outline": "#919095",
+            "on-primary-fixed-variant": "#474649",
+            "on-primary": "#313032",
+            "primary-container": "#09090b",
+            "amber-warning": "#F59E0B",
+            "tertiary": "#cec4c4",
+            "surface-container-low": "#1c1b1b",
+            "outline-variant": "#47464a",
+            "tertiary-container": "#0c0808",
+            "surface": "#141313",
+            "surface-container": "#201f1f",
+            "border-active": "#3F3F46",
+            "phosphor-green": "#10B981",
+            "surface-bright": "#3a3939",
+            "error": "#ffb4ab",
+            "on-secondary": "#303033",
+            "on-primary-fixed": "#1c1b1d",
+            "on-surface": "#e5e2e1",
+            "primary-ink": "#FAFAFA",
+            "canvas": "#09090B",
+            "surface-tint": "#c8c6c8",
+            "surface-container-high": "#2b2a2a",
+            "secondary-container": "#47464a",
+            "error-container": "#93000a",
+            "secondary-ink": "#A1A1AA",
+            "secondary-fixed": "#e4e1e6",
+            "background": "#141313",
+            "on-tertiary-fixed-variant": "#4c4545",
+            "muted-ink": "#71717A",
+            "primary": "#c8c6c8",
+            "surface-dim": "#141313",
+            "on-secondary-container": "#b7b4b8",
+            "secondary-fixed-dim": "#c8c5ca",
+            "surface-container-lowest": "#0e0e0e",
+            "tertiary-fixed-dim": "#cec4c4",
+            "on-tertiary-container": "#7f7777",
+            "surface-variant": "#353434",
+            "on-tertiary-fixed": "#1f1a1a",
+            "elevated-surface": "#18181B",
+            "subtle-track": "#1F1F23",
+            "primary-fixed": "#e5e1e4",
+            "on-tertiary": "#352f2f",
+            "on-secondary-fixed": "#1b1b1e",
+            "on-secondary-fixed-variant": "#47464a",
+            "on-background": "#e5e2e1",
+            "on-surface-variant": "#c8c5ca",
+            "signal-red": "#FF3B30",
+            "inverse-surface": "#e5e2e1",
+            "on-error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "16px",
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "space-md": "16px",
+            "space-lg": "24px",
+            "space-xl": "32px",
+            "margin": "24px"
+          },
+          "fontFamily": {
+            "section-header": ["Inter"],
+            "micro-label": ["Inter"],
+            "body": ["Inter"],
+            "kpi-value": ["JetBrains Mono"],
+            "page-title": ["Inter"]
+          },
+          "fontSize": {
+            "section-header": ["13px", { "lineHeight": "18px", "fontWeight": "600" }],
+            "micro-label": ["11px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "kpi-value": ["20px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "page-title": ["18px", { "lineHeight": "24px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 18;
+      font-size: 16px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-primary-ink font-body text-body antialiased min-h-screen flex flex-col">
+<!-- 1. Top 52px Command Header -->
+<header class="w-full h-[52px] bg-primary-surface dark:bg-primary-surface border-b border-border-default dark:border-border-default sticky top-0 z-30">
+<div class="flex justify-between items-center px-space-md w-full max-w-[1440px] mx-auto h-full">
+<!-- Brand Mark + Navigation Tabs -->
+<div class="flex items-center gap-space-xl h-full">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-archil-ice" style="font-size: 18px;">fork_right</span>
+<span class="text-page-title font-page-title text-primary-ink dark:text-primary-ink tracking-tight font-semibold">PatchFork</span>
+<span class="px-1.5 py-0.5 rounded-lg bg-subtle-track border border-border-default text-micro-label font-micro-label text-archil-ice tracking-wider">ARCHIL</span>
+</div>
+<nav class="hidden md:flex items-center gap-space-lg h-full pt-1">
+<a class="text-body font-body text-secondary-ink dark:text-secondary-ink pb-1 hover:text-primary-ink dark:hover:text-primary-ink hover:bg-subtle-track dark:hover:bg-subtle-track px-space-sm py-1 rounded-lg transition-colors duration-150" href="#">Mission Control</a>
+<a class="text-body font-body text-secondary-ink dark:text-secondary-ink pb-1 hover:text-primary-ink dark:hover:text-primary-ink hover:bg-subtle-track dark:hover:bg-subtle-track px-space-sm py-1 rounded-lg transition-colors duration-150" href="#">Diff Inspector</a>
+<a class="text-body font-body text-primary-ink dark:text-primary-ink border-b-2 border-archil-ice dark:border-archil-ice pb-1 px-space-sm py-1 font-medium" href="#">SQLite Ledger</a>
+</nav>
+</div>
+<!-- Trailing Primary Action -->
+<div class="flex items-center gap-space-sm">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-primary-ink text-canvas font-section-header text-section-header hover:bg-secondary transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">play_arrow</span>
+<span>Run Speculative Fork</span>
+</button>
+</div>
+</div>
+</header>
+<!-- 2. Top Info Strip (48px) -->
+<div class="w-full h-[48px] bg-primary-surface border-b border-border-default">
+<div class="flex justify-between items-center px-space-md w-full max-w-[1440px] mx-auto h-full">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-muted-ink">database</span>
+<span class="text-micro-label font-micro-label text-muted-ink uppercase tracking-wider">SQLite Store:</span>
+<code class="font-kpi-value text-body text-primary-ink bg-elevated-surface border border-border-default px-2 py-0.5 rounded-lg">/mnt/archil/.patchfork/runs.sqlite</code>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-elevated-surface border border-border-default">
+<span class="w-2 h-2 rounded-full bg-phosphor-green"></span>
+<span class="font-kpi-value text-micro-label text-primary-ink tracking-wider tabular-nums">12 VERIFIED RUNS PERSISTED ON ARCHIL DISK</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Main Content Container -->
+<main class="flex-1 w-full max-w-[1440px] mx-auto px-space-md py-space-lg flex flex-col gap-space-lg">
+<!-- 3. Upper Section — High-Density Monospace Audit Ledger Table -->
+<section class="bg-primary-surface border border-border-default rounded-xl overflow-hidden">
+<div class="px-space-md py-3 border-b border-border-default flex justify-between items-center bg-elevated-surface">
+<div class="flex items-center gap-space-sm">
+<span class="text-section-header font-section-header text-primary-ink">Audit Ledger</span>
+<span class="text-micro-label font-micro-label text-muted-ink">Immutable CoW Fork &amp; Verification History</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-kpi-value text-micro-label text-secondary-ink">WAL_MODE=ON</span>
+<span class="text-border-default">|</span>
+<span class="font-kpi-value text-micro-label text-secondary-ink">SYNC=FULL</span>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-border-default bg-primary-surface">
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">RUN ID</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">SCENARIO</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">ARCHIL DISK ID</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">WINNER BRANCH</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">TESTS</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">POSIX FILES</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">TOTAL MS (Ckpt / Fork / Diff)</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider whitespace-nowrap">STATUS</th>
+<th class="py-2.5 px-space-md text-micro-label font-micro-label text-muted-ink uppercase tracking-wider text-right whitespace-nowrap">ACTION</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border-default font-kpi-value text-body tabular-nums">
+<!-- Row 1 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9X8K2</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">acme-billing-api <span class="text-muted-ink">(zod@4)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-9f2a8c</td>
+<td class="py-2.5 px-space-md text-archil-ice whitespace-nowrap">full-codemod</td>
+<td class="py-2.5 px-space-md text-phosphor-green whitespace-nowrap">38/38</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">5 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">66ms <span class="text-muted-ink">(13 / 34 / 19)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-phosphor-green tracking-wider">PROMOTED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9X7M4</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">webhook-worker <span class="text-muted-ink">(retry-v2)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-4b1e7d</td>
+<td class="py-2.5 px-space-md text-archil-ice whitespace-nowrap">surgical-override</td>
+<td class="py-2.5 px-space-md text-phosphor-green whitespace-nowrap">14/14</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">2 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">49ms <span class="text-muted-ink">(11 / 24 / 14)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-phosphor-green tracking-wider">PROMOTED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9X5P9</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">acme-billing-api <span class="text-muted-ink">(stripe-v16)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-7c3d0a</td>
+<td class="py-2.5 px-space-md text-signal-red whitespace-nowrap">quarantine-fix</td>
+<td class="py-2.5 px-space-md text-signal-red whitespace-nowrap">31/38</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">9 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">84ms <span class="text-muted-ink">(16 / 41 / 27)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-signal-red tracking-wider">QUARANTINED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9X3Q1</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">auth-gateway <span class="text-muted-ink">(jose-v5)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-2e8f11</td>
+<td class="py-2.5 px-space-md text-archil-ice whitespace-nowrap">full-codemod</td>
+<td class="py-2.5 px-space-md text-phosphor-green whitespace-nowrap">26/26</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">4 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">58ms <span class="text-muted-ink">(12 / 29 / 17)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-phosphor-green tracking-wider">PROMOTED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9X1V7</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">webhook-worker <span class="text-muted-ink">(hmac-sha256)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-8a4c92</td>
+<td class="py-2.5 px-space-md text-archil-ice whitespace-nowrap">surgical-override</td>
+<td class="py-2.5 px-space-md text-phosphor-green whitespace-nowrap">14/14</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">1 file</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">41ms <span class="text-muted-ink">(9 / 20 / 12)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-phosphor-green tracking-wider">PROMOTED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 6 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9W9N3</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">ledger-sync <span class="text-muted-ink">(pg-pool-v4)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-5d0b3e</td>
+<td class="py-2.5 px-space-md text-signal-red whitespace-nowrap">quarantine-fix</td>
+<td class="py-2.5 px-space-md text-signal-red whitespace-nowrap">19/22</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">6 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">73ms <span class="text-muted-ink">(14 / 37 / 22)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-signal-red tracking-wider">QUARANTINED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 7 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9W6T8</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">acme-billing-api <span class="text-muted-ink">(node-22-esm)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-1f6a44</td>
+<td class="py-2.5 px-space-md text-archil-ice whitespace-nowrap">full-codemod</td>
+<td class="py-2.5 px-space-md text-phosphor-green whitespace-nowrap">38/38</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">11 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">92ms <span class="text-muted-ink">(18 / 46 / 28)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-phosphor-green tracking-wider">PROMOTED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+<!-- Row 8 -->
+<tr class="hover:bg-subtle-track transition-colors duration-100">
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">run_01J9W2L5</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">webhook-worker <span class="text-muted-ink">(undici-v6)</span></td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">dsk-6c9e21</td>
+<td class="py-2.5 px-space-md text-archil-ice whitespace-nowrap">surgical-override</td>
+<td class="py-2.5 px-space-md text-phosphor-green whitespace-nowrap">14/14</td>
+<td class="py-2.5 px-space-md text-secondary-ink whitespace-nowrap">3 files</td>
+<td class="py-2.5 px-space-md text-primary-ink whitespace-nowrap">53ms <span class="text-muted-ink">(10 / 27 / 16)</span></td>
+<td class="py-2.5 px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label text-phosphor-green tracking-wider">PROMOTED</span>
+</td>
+<td class="py-2.5 px-space-md text-right whitespace-nowrap">
+<a class="inline-flex items-center gap-1 text-micro-label text-archil-ice hover:text-primary-ink transition-colors" href="#">
+<span>Open Diff</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">arrow_outward</span>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- 4. Lower Section — 'CLI Parity — Same Engine, Zero Lock-In' Panel -->
+<section class="bg-primary-surface border border-border-default rounded-xl p-space-md flex flex-col gap-space-md">
+<div class="flex flex-wrap justify-between items-center gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-archil-ice">terminal</span>
+<h2 class="text-section-header font-section-header text-primary-ink">CLI Parity — Same Engine, Zero Lock-In</h2>
+<span class="px-2 py-0.5 rounded-lg bg-elevated-surface border border-border-default text-micro-label font-micro-label text-secondary-ink uppercase tracking-wider">POSIX / ARCHIL-FS</span>
+</div>
+<span class="text-micro-label font-micro-label text-muted-ink">Reproduce any ledger run locally with identical CoW snapshot semantics</span>
+</div>
+<!-- Crisp Dark Terminal Card -->
+<div class="bg-elevated-surface border border-border-default rounded-[6px] overflow-hidden">
+<div class="px-space-md py-2 border-b border-border-default bg-primary-surface flex justify-between items-center">
+<div class="flex items-center gap-space-sm">
+<span class="font-kpi-value text-micro-label text-muted-ink">zsh — /workspace/acme-billing-api</span>
+</div>
+<button class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-subtle-track border border-border-default text-micro-label font-micro-label text-secondary-ink hover:text-primary-ink transition-colors" id="copy-cli-btn" type="button">
+<span class="material-symbols-outlined" style="font-size: 13px;">content_copy</span>
+<span id="copy-cli-label">Copy</span>
+</button>
+</div>
+<div class="p-space-md font-kpi-value text-body leading-relaxed tabular-nums overflow-x-auto">
+<div class="text-primary-ink mb-2">
+<span class="text-archil-ice select-none">$ </span><span id="cli-command">npx patchfork fix zod@4 --repo ./acme-billing-api --strategies 3</span>
+</div>
+<div class="text-secondary-ink flex flex-col gap-0.5">
+<div><span class="text-muted-ink">[00:00.013]</span> archil.checkpoint <span class="text-primary-ink">dsk-9f2a8c</span> <span class="text-muted-ink">-&gt;</span> base snapshot pinned <span class="text-muted-ink">(13ms)</span></div>
+<div><span class="text-muted-ink">[00:00.047]</span> archil.fork <span class="text-archil-ice">3x CoW branches</span> <span class="text-muted-ink">[full-codemod, surgical-override, quarantine-fix]</span> <span class="text-muted-ink">(34ms)</span></div>
+<div><span class="text-muted-ink">[00:00.054]</span> disk.grep <span class="text-primary-ink">"z.object("</span> <span class="text-muted-ink">-&gt;</span> 14 callsites indexed across 5 POSIX files <span class="text-muted-ink">(7ms)</span></div>
+<div><span class="text-muted-ink">[00:00.066]</span> archil.diff <span class="text-primary-ink">full-codemod</span> <span class="text-muted-ink">-&gt;</span> +42 -38 lines verified <span class="text-muted-ink">(19ms)</span></div>
+<div><span class="text-muted-ink">[00:00.412]</span> vitest.run <span class="text-primary-ink">--bail=0</span> <span class="text-muted-ink">-&gt;</span> 38 passed, 0 failed <span class="text-muted-ink">(346ms)</span></div>
+<div class="text-phosphor-green font-medium mt-1">Saved verified.patch (5 files, 38/38 tests passed)</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<script>
+    const copyBtn = document.getElementById('copy-cli-btn');
+    const copyLabel = document.getElementById('copy-cli-label');
+    const cliCommand = document.getElementById('cli-command');
+
+    if (copyBtn && copyLabel && cliCommand) {
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(cliCommand.textContent.trim()).then(() => {
+          copyLabel.textContent = 'Copied';
+          setTimeout(() => {
+            copyLabel.textContent = 'Copy';
+          }, 1500);
+        });
+      });
+    }
+  </script>
+</body></html>

@@ -1,0 +1,7 @@
+{
+  "name": "stripe-sdk",
+  "version": "14.2.0",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts"
+}
